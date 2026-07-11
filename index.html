@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SBO-DO Discrepancy Index & IOTN Calculator</title>
+<style>
+  :root{
+    --bg: oklch(0.17 0.012 75);
+    --panel: oklch(0.205 0.014 75);
+    --panel2: oklch(0.245 0.016 75);
+    --border: oklch(0.31 0.02 75);
+    --border-soft: oklch(0.26 0.016 75);
+    --text: oklch(0.91 0.02 85);
+    --muted: oklch(0.66 0.02 80);
+    --faint: oklch(0.52 0.018 80);
+    --accent: oklch(0.79 0.13 75);
+    --accent-dim: oklch(0.79 0.13 75 / 0.14);
+    --accent-ink: oklch(0.2 0.03 75);
+    --good: oklch(0.75 0.12 150);
+    --warn: oklch(0.78 0.13 85);
+    --high: oklch(0.72 0.15 45);
+    --bad: oklch(0.68 0.16 25);
+    --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+  /* ---------- shell ---------- */
+  header{
+    position:sticky; top:0; z-index:20;
+    display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding:10px 18px;
+    background:oklch(0.17 0.012 75 / 0.92); backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--border-soft);
+  }
+  header h1{font-size:15px; font-weight:650; margin:0; letter-spacing:.2px}
+  header h1 span{color:var(--muted); font-weight:450}
+  .totals{margin-left:auto; display:flex; gap:8px; align-items:center}
+  .chip{
+    font:600 13px/1 var(--mono); padding:7px 12px; border-radius:8px;
+    border:1px solid var(--border); background:var(--panel2); white-space:nowrap;
+  }
+  .chip b{font-size:15px}
+  .chip.di-low{color:var(--faint)}
+  .chip.di-7{color:var(--warn); border-color:oklch(0.78 0.13 85 / .4)}
+  .chip.di-10{color:var(--good); border-color:oklch(0.75 0.12 150 / .4)}
+  .chip.di-20{color:var(--high); border-color:oklch(0.72 0.15 45 / .5)}
+  .chip.iotn{color:var(--accent)}
+  .layout{display:grid; grid-template-columns:280px 1fr; min-height:calc(100vh - 54px)}
+  /* ---------- sidebar ---------- */
+  aside{
+    border-right:1px solid var(--border-soft); background:var(--panel);
+    padding:14px; display:flex; flex-direction:column; gap:10px;
+    position:sticky; top:54px; height:calc(100vh - 54px); overflow-y:auto;
+  }
+  aside h2{font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--faint); margin:4px 2px}
+  .case-list{display:flex; flex-direction:column; gap:6px}
+  .case-item{
+    display:flex; align-items:center; gap:10px; padding:9px 11px;
+    border:1px solid var(--border-soft); border-radius:9px; cursor:pointer;
+    background:var(--bg);
+  }
+  .case-item:hover{border-color:var(--border); background:var(--panel2)}
+  .case-item.active{border-color:var(--accent); background:var(--accent-dim)}
+  .case-item .cnum{font:700 14px var(--mono); color:var(--accent); min-width:26px}
+  .case-item .cinfo{flex:1; min-width:0}
+  .case-item .cinfo .l1{font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .case-item .cinfo .l2{font-size:11.5px; color:var(--muted); font-family:var(--mono)}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    font:600 13px/1 inherit; color:var(--text);
+    background:var(--panel2); border:1px solid var(--border); border-radius:8px;
+    padding:9px 13px; cursor:pointer; transition:background .15s, border-color .15s;
+  }
+  .btn:hover{background:oklch(0.28 0.018 75); border-color:oklch(0.36 0.02 75)}
+  .btn:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+  .btn.primary{background:var(--accent); color:var(--accent-ink); border-color:transparent}
+  .btn.primary:hover{background:oklch(0.83 0.13 75)}
+  .btn.small{padding:6px 10px; font-size:12px}
+  .btn.danger:hover{border-color:var(--bad); color:var(--bad)}
+  .side-actions{display:flex; flex-direction:column; gap:6px; margin-top:auto; padding-top:10px; border-top:1px solid var(--border-soft)}
+  .empty-note{font-size:12.5px; color:var(--faint); padding:6px 4px; line-height:1.5}
+  /* ---------- main ---------- */
+  main{padding:20px 26px 80px; max-width:980px}
+  .meta-grid{display:grid; grid-template-columns:110px 130px 1fr; gap:10px; margin-bottom:6px}
+  .field label{display:block; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:var(--faint); margin-bottom:4px}
+  input[type=number], input[type=text], select, textarea{
+    width:100%; padding:8px 10px; font:inherit; color:var(--text);
+    background:var(--panel); border:1px solid var(--border); border-radius:8px;
+  }
+  input:focus-visible, select:focus-visible, textarea:focus-visible{outline:2px solid var(--accent); outline-offset:0; border-color:transparent}
+  input[type=number]{font-family:var(--mono); font-size:14px}
+  input[type=checkbox]{accent-color:var(--accent); width:16px; height:16px}
+  /* ---------- sections ---------- */
+  .sect{border:1px solid var(--border-soft); border-radius:12px; margin-top:14px; background:var(--panel); overflow:hidden}
+  .sect > .shead{
+    display:flex; align-items:center; gap:10px; padding:11px 14px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .sect > .shead .num{font:700 12px var(--mono); color:var(--faint); width:22px}
+  .sect > .shead h3{font-size:14.5px; font-weight:650; margin:0; flex:1}
+  .pts{font:700 13px var(--mono); color:var(--faint); padding:4px 10px; border-radius:7px; background:var(--bg)}
+  .pts.on{color:var(--accent); background:var(--accent-dim)}
+  .sbody{padding:13px 14px 15px}
+  details.how{margin-top:9px}
+  details.how summary{
+    font-size:12px; color:var(--faint); cursor:pointer; user-select:none; width:fit-content;
+  }
+  details.how summary:hover{color:var(--muted)}
+  details.how p{font-size:12.5px; color:var(--muted); margin:6px 0 0; max-width:68ch}
+  .row{display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap}
+  .row .field{min-width:120px}
+  .row .field.wide{flex:1; min-width:220px}
+  .inline-check{display:flex; align-items:center; gap:8px; font-size:13.5px; padding:8px 0 2px; cursor:pointer}
+  .scale{font-size:12px; color:var(--faint); font-family:var(--mono); margin-top:7px; line-height:1.7}
+  .scale b{color:var(--muted); font-weight:600}
+  /* tooth chips */
+  .chips{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; min-height:4px}
+  .tchip{
+    display:inline-flex; align-items:center; gap:6px;
+    font:600 12.5px var(--mono); padding:5px 6px 5px 10px; border-radius:7px;
+    background:var(--panel2); border:1px solid var(--border);
+  }
+  .tchip button{all:unset; cursor:pointer; color:var(--faint); font-size:14px; padding:0 4px; border-radius:4px}
+  .tchip button:hover{color:var(--bad)}
+  .addrow{display:flex; gap:8px; align-items:center}
+  .addrow input{width:90px}
+  /* counters (Other section) */
+  .counter-grid{display:grid; grid-template-columns:1fr 1fr; gap:7px 22px}
+  .counter{display:flex; align-items:center; gap:9px; padding:4px 0}
+  .counter .clabel{flex:1; font-size:13.5px}
+  .counter .clabel small{display:block; color:var(--faint); font-size:11.5px}
+  .stepper{display:flex; align-items:center; gap:2px}
+  .stepper button{
+    all:unset; cursor:pointer; width:26px; height:26px; text-align:center;
+    background:var(--panel2); border:1px solid var(--border); color:var(--muted);
+    font-size:15px; line-height:24px; border-radius:6px;
+  }
+  .stepper button:hover{color:var(--text); border-color:oklch(0.36 0.02 75)}
+  .stepper .val{font:700 14px var(--mono); width:30px; text-align:center}
+  .stepper .val.on{color:var(--accent)}
+  /* occlusal per-side */
+  .sides{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+  .side h4{margin:0 0 7px; font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--faint)}
+  /* IOTN */
+  .iotn-grade-row{display:flex; flex-direction:column; gap:4px}
+  .gband{border:1px solid var(--border-soft); border-radius:9px; overflow:hidden}
+  .gband > .ghead{
+    display:flex; align-items:center; gap:10px; padding:8px 12px; cursor:pointer; user-select:none;
+    background:var(--bg); font-weight:650; font-size:13.5px;
+  }
+  .gband > .ghead .gtag{font:700 12px var(--mono); padding:3px 8px; border-radius:6px; background:var(--panel2); color:var(--muted)}
+  .gband.hit > .ghead .gtag{background:var(--accent); color:var(--accent-ink)}
+  .gband > .ghead .gdesc{color:var(--faint); font-weight:450; font-size:12.5px; flex:1}
+  .gband .gitems{display:none; padding:4px 12px 10px; border-top:1px solid var(--border-soft)}
+  .gband.open .gitems{display:block}
+  .gitems label{display:flex; gap:9px; align-items:baseline; padding:5px 2px; font-size:13px; cursor:pointer; line-height:1.45}
+  .gitems label input{transform:translateY(2px)}
+  .gitems label .code{font:700 11.5px var(--mono); color:var(--accent); min-width:22px}
+  /* summary */
+  .summary{margin-top:18px; border:1px solid var(--border); border-radius:12px; background:var(--panel2); padding:14px 16px}
+  .summary h3{margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--faint)}
+  .summary pre{
+    margin:0 0 12px; font:13px/1.7 var(--mono); white-space:pre-wrap; color:var(--text);
+  }
+  .save-strip{
+    position:fixed; bottom:0; left:280px; right:0; z-index:15;
+    display:flex; gap:10px; align-items:center; padding:10px 26px;
+    background:oklch(0.17 0.012 75 / 0.94); backdrop-filter:blur(6px);
+    border-top:1px solid var(--border-soft);
+  }
+  .save-strip .status{font-size:12.5px; color:var(--faint); margin-left:auto}
+  .toast{
+    position:fixed; bottom:70px; left:50%; transform:translateX(-50%);
+    background:var(--accent); color:var(--accent-ink); font-weight:650; font-size:13.5px;
+    padding:9px 18px; border-radius:9px; opacity:0; pointer-events:none; transition:opacity .2s;
+    z-index:40;
+  }
+  .toast.show{opacity:1}
+  .privacy{font-size:11.5px; color:var(--faint); margin-top:26px; max-width:70ch; line-height:1.6}
+  @media (max-width: 860px){
+    .layout{grid-template-columns:1fr}
+    aside{position:static; height:auto; border-right:none; border-bottom:1px solid var(--border-soft)}
+    .save-strip{left:0}
+    .counter-grid{grid-template-columns:1fr}
+    .sides{grid-template-columns:1fr}
+    .meta-grid{grid-template-columns:1fr 1fr}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>SBO-DO Discrepancy Index <span>&amp; IOTN — case complexity calculator</span></h1>
+  <div class="totals">
+    <div class="chip iotn" id="chipIotn">IOTN —</div>
+    <div class="chip di-low" id="chipDi">DI <b>0</b></div>
+  </div>
+</header>
+
+<div class="layout">
+<aside>
+  <button class="btn primary" id="btnNew">+ New case</button>
+  <h2>Saved cases</h2>
+  <div class="case-list" id="caseList"></div>
+  <div class="empty-note" id="emptyNote">No cases yet. Score your first case and press <b>Save case</b> — it will appear here. Everything is stored only in this browser.</div>
+  <div class="side-actions">
+    <button class="btn small" id="btnCopyTable">Copy all as table (for Template 1)</button>
+    <button class="btn small" id="btnExport">Export backup (.json)</button>
+    <button class="btn small" id="btnImport">Import backup</button>
+    <input type="file" id="fileImport" accept=".json" style="display:none">
+  </div>
+</aside>
+
+<main>
+  <!-- case meta -->
+  <div class="meta-grid">
+    <div class="field"><label for="m_num">Case #</label><input type="number" id="m_num" min="1" step="1" placeholder="1"></div>
+    <div class="field"><label for="m_init">Initials</label><input type="text" id="m_init" maxlength="6" placeholder="A.M." autocomplete="off"></div>
+    <div class="field"><label for="m_cat">SBO category</label>
+      <select id="m_cat">
+        <option value="">— select —</option>
+        <option>Growth modification</option>
+        <option>Class I malocclusion</option>
+        <option>Class II malocclusion</option>
+        <option>Class III malocclusion</option>
+        <option>Transverse discrepancy</option>
+        <option>Vertical discrepancy</option>
+        <option>Dentofacial deformity (surgical)</option>
+        <option>Cleft lip and palate</option>
+        <option>Interceptive</option>
+        <option>Adjunctive</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 1 Overjet -->
+  <div class="sect" data-sect="oj">
+    <div class="shead"><span class="num">1</span><h3>Overjet</h3><span class="pts" id="p_oj">0</span></div>
+    <div class="sbody">
+      <div class="row">
+        <div class="field"><label for="oj_mm">Greatest overjet (mm)</label><input type="number" id="oj_mm" step="0.1" min="0" placeholder="e.g. 4.5"></div>
+        <div class="field wide">
+          <label>Anterior teeth in crossbite (negative OJ) — add mm per tooth</label>
+          <div class="addrow"><input type="number" id="neg_in" step="0.1" min="0.1" placeholder="mm"><button class="btn small" data-add="neg">Add tooth</button></div>
+          <div class="chips" id="chips_neg"></div>
+        </div>
+      </div>
+      <div class="scale"><b>0–&lt;1</b> (edge-to-edge) = 1 · <b>1–3</b> = 0 · <b>&gt;3–5</b> = 2 · <b>&gt;5–7</b> = 3 · <b>&gt;7–9</b> = 4 · <b>&gt;9</b> = 5 &nbsp;|&nbsp; crossbite: 1 pt / mm / tooth (round up)</div>
+      <details class="how"><summary>How to measure</summary><p>Measure the greatest overjet between two antagonistic incisors: from the facial surface of the most lingual lower tooth to the middle of the incisal edge of the most facially positioned upper tooth. For anterior crossbite, measure from the facial surface of the upper tooth to the middle of the incisal edge of the lower tooth, round up to the next full mm, and score 1 pt per mm for each tooth in crossbite.</p></details>
+    </div>
+  </div>
+
+  <!-- 2 Overbite -->
+  <div class="sect">
+    <div class="shead"><span class="num">2</span><h3>Overbite</h3><span class="pts" id="p_ob">0</span></div>
+    <div class="sbody">
+      <div class="row">
+        <div class="field"><label for="ob_mm">Greatest overbite (mm)</label><input type="number" id="ob_mm" step="0.1" min="0"></div>
+        <label class="inline-check"><input type="checkbox" id="ob_imp"> Impinging on palatal tissue or 100% overbite</label>
+      </div>
+      <div class="scale"><b>0–3</b> = 0 · <b>&gt;3–5</b> = 2 · <b>&gt;5–7</b> = 3 · <b>impinging / 100%</b> = 5</div>
+      <details class="how"><summary>How to measure</summary><p>Measure the greatest vertical overlap between two antagonistic incisors. Score 5 if any lower incisor impinges on the palatal tissue or there is complete (100%) vertical overlap.</p></details>
+    </div>
+  </div>
+
+  <!-- 3 Anterior open bite -->
+  <div class="sect">
+    <div class="shead"><span class="num">3</span><h3>Anterior open bite</h3><span class="pts" id="p_aob">0</span></div>
+    <div class="sbody">
+      <div class="row">
+        <div class="field"><label for="aob_edge">Teeth edge-to-edge (0 mm)</label><input type="number" id="aob_edge" min="0" step="1" placeholder="0"></div>
+        <div class="field wide">
+          <label>Teeth in open bite — add mm per tooth</label>
+          <div class="addrow"><input type="number" id="aob_in" step="0.1" min="0.1" placeholder="mm"><button class="btn small" data-add="aob">Add tooth</button></div>
+          <div class="chips" id="chips_aob"></div>
+        </div>
+      </div>
+      <div class="scale">edge-to-edge = 1 pt / tooth · open bite = 1 pt / mm / tooth (round up)</div>
+      <details class="how"><summary>How to measure</summary><p>Score each anterior tooth in edge-to-edge relation 1 pt, then each anterior tooth in open bite 1 pt per full mm (round up). No points for teeth blocked out of the arch or not fully erupted.</p></details>
+    </div>
+  </div>
+
+  <!-- 4 Lateral open bite -->
+  <div class="sect">
+    <div class="shead"><span class="num">4</span><h3>Lateral open bite</h3><span class="pts" id="p_lob">0</span></div>
+    <div class="sbody">
+      <div class="field wide">
+        <label>Posterior teeth in open bite ≥ 0.5 mm — add mm per tooth</label>
+        <div class="addrow"><input type="number" id="lob_in" step="0.1" min="0.5" placeholder="mm"><button class="btn small" data-add="lob">Add tooth</button></div>
+        <div class="chips" id="chips_lob"></div>
+      </div>
+      <div class="scale">2 pts / mm / tooth (round up)</div>
+      <details class="how"><summary>How to measure</summary><p>For each maxillary posterior tooth (first premolar to second molar) in open bite ≥ 0.5 mm from its opposing tooth, measure cusp to cusp, round up to the next full mm, and score 2 pts per mm per tooth. No points for blocked-out or unerupted teeth.</p></details>
+    </div>
+  </div>
+
+  <!-- 5 Crowding -->
+  <div class="sect">
+    <div class="shead"><span class="num">5</span><h3>Crowding (one arch)</h3><span class="pts" id="p_crowd">0</span></div>
+    <div class="sbody">
+      <div class="row">
+        <div class="field"><label for="crowd_mm">Most crowded arch (mm)</label><input type="number" id="crowd_mm" step="0.1" min="0"></div>
+      </div>
+      <div class="scale"><b>0–1</b> = 0 · <b>&gt;1–3</b> = 1 · <b>&gt;3–5</b> = 2 · <b>&gt;5–7</b> = 4 · <b>&gt;7</b> = 7</div>
+      <details class="how"><summary>How to measure</summary><p>Measure only the more crowded arch, from the mesial contact of the right first molar to the mesial contact of the left first molar. With missing, fractured or decayed teeth, measure crowding consistent with your treatment objectives.</p></details>
+    </div>
+  </div>
+
+  <!-- 6 Occlusal relationship -->
+  <div class="sect">
+    <div class="shead"><span class="num">6</span><h3>Occlusal relationship</h3><span class="pts" id="p_occ">0</span></div>
+    <div class="sbody">
+      <div class="sides">
+        <div class="side"><h4>Right side</h4>
+          <select id="occ_r">
+            <option value="0">Class I to &lt; ½ unit (0 pts)</option>
+            <option value="2">½ unit Class II or III (2 pts)</option>
+            <option value="4">Full unit Class II or III (4 pts)</option>
+          </select>
+          <div class="field" style="margin-top:8px"><label for="occ_rb">mm beyond full unit</label><input type="number" id="occ_rb" min="0" step="1" placeholder="0"></div>
+        </div>
+        <div class="side"><h4>Left side</h4>
+          <select id="occ_l">
+            <option value="0">Class I to &lt; ½ unit (0 pts)</option>
+            <option value="2">½ unit Class II or III (2 pts)</option>
+            <option value="4">Full unit Class II or III (4 pts)</option>
+          </select>
+          <div class="field" style="margin-top:8px"><label for="occ_lb">mm beyond full unit</label><input type="number" id="occ_lb" min="0" step="1" placeholder="0"></div>
+        </div>
+      </div>
+      <div class="scale">scored per side · beyond Class II / III: +1 pt per additional mm</div>
+    </div>
+  </div>
+
+  <!-- 7 & 8 crossbites -->
+  <div class="sect">
+    <div class="shead"><span class="num">7</span><h3>Lingual posterior crossbite</h3><span class="pts" id="p_ling">0</span></div>
+    <div class="sbody">
+      <div class="counter">
+        <div class="clabel">Maxillary posterior teeth in lingual crossbite <small>buccal cusp lingual to the opposing buccal cusp — 1 pt per tooth</small></div>
+        <div class="stepper" data-step="ling_xb"><button type="button" data-d="-1">−</button><span class="val" id="v_ling_xb">0</span><button type="button" data-d="1">+</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="sect">
+    <div class="shead"><span class="num">8</span><h3>Buccal posterior crossbite (scissor)</h3><span class="pts" id="p_bucc">0</span></div>
+    <div class="sbody">
+      <div class="counter">
+        <div class="clabel">Maxillary posterior teeth in buccal crossbite <small>palatal cusp buccal to the opposing buccal cusp — 2 pts per tooth</small></div>
+        <div class="stepper" data-step="bucc_xb"><button type="button" data-d="-1">−</button><span class="val" id="v_bucc_xb">0</span><button type="button" data-d="1">+</button></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9 Cephalometrics -->
+  <div class="sect">
+    <div class="shead"><span class="num">9</span><h3>Cephalometrics</h3><span class="pts" id="p_ceph">0</span></div>
+    <div class="sbody">
+      <div class="row">
+        <div class="field"><label for="c_anb">ANB (°)</label><input type="number" id="c_anb" step="0.1" placeholder="—"></div>
+        <div class="field"><label for="c_snmp">SN-MP (°)</label><input type="number" id="c_snmp" step="0.1" placeholder="—"></div>
+        <div class="field"><label for="c_impa">L1-MP / IMPA (°)</label><input type="number" id="c_impa" step="0.1" placeholder="—"></div>
+      </div>
+      <div class="scale">
+        <b>ANB</b> ≥6° or ≤−2° = 4, +1 / full ° beyond<br>
+        <b>SN-MP</b> ≥38° = 2, +2 / full ° over · ≤26° = 1, +1 / full ° under<br>
+        <b>L1-MP</b> ≥99° = 1, +1 / full ° over
+      </div>
+    </div>
+  </div>
+
+  <!-- 10 Other -->
+  <div class="sect">
+    <div class="shead"><span class="num">10</span><h3>Other</h3><span class="pts" id="p_other">0</span></div>
+    <div class="sbody">
+      <div class="counter-grid">
+        <div class="counter"><div class="clabel">Supernumerary teeth <small>1 pt each</small></div>
+          <div class="stepper" data-step="o_sup"><button type="button" data-d="-1">−</button><span class="val" id="v_o_sup">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Ankylosed permanent teeth <small>2 pts each</small></div>
+          <div class="stepper" data-step="o_ank"><button type="button" data-d="-1">−</button><span class="val" id="v_o_ank">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Anomalous morphology (size/shape) <small>2 pts each, e.g. peg lateral</small></div>
+          <div class="stepper" data-step="o_anom"><button type="button" data-d="-1">−</button><span class="val" id="v_o_anom">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Impacted teeth (except 8s) <small>2 pts each</small></div>
+          <div class="stepper" data-step="o_imp"><button type="button" data-d="-1">−</button><span class="val" id="v_o_imp">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Missing teeth, not congenital (except 8s) <small>1 pt each</small></div>
+          <div class="stepper" data-step="o_miss"><button type="button" data-d="-1">−</button><span class="val" id="v_o_miss">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Missing teeth, congenital <small>2 pts each</small></div>
+          <div class="stepper" data-step="o_missc"><button type="button" data-d="-1">−</button><span class="val" id="v_o_missc">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Generalized spacing ≥ 4 mm <small>2 pts per arch</small></div>
+          <div class="stepper" data-step="o_space" data-max="2"><button type="button" data-d="-1">−</button><span class="val" id="v_o_space">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Tooth transposition <small>2 pts per event</small></div>
+          <div class="stepper" data-step="o_trans"><button type="button" data-d="-1">−</button><span class="val" id="v_o_trans">0</span><button type="button" data-d="1">+</button></div></div>
+        <div class="counter"><div class="clabel">Additional treatment complexities <small>2 pts each — identify below</small></div>
+          <div class="stepper" data-step="o_addl"><button type="button" data-d="-1">−</button><span class="val" id="v_o_addl">0</span><button type="button" data-d="1">+</button></div></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <label class="inline-check"><input type="checkbox" id="o_mid"> Midline discrepancy ≥ 3 mm (2 pts)</label>
+        <label class="inline-check"><input type="checkbox" id="o_dias"> Mx central diastema ≥ 2 mm (2 pts)</label>
+        <label class="inline-check"><input type="checkbox" id="o_asym"> Skeletal asymmetry, non-surgical tx (3 pts)</label>
+      </div>
+      <div class="field" style="margin-top:8px"><label for="o_addl_txt">Identify additional complexities</label>
+        <input type="text" id="o_addl_txt" placeholder="e.g. Bolton discrepancy ≥ 3 mm, deep curve of Spee, severe bimax protrusion…"></div>
+      <details class="how"><summary>What counts as an additional complexity?</summary><p>Examples (not all-inclusive): significant Bolton discrepancy (≥ 3 mm), severe enamel wear, multiple shortened roots, deep curve of Spee, traumatic injury to multiple teeth, periodontally labile condition, severely angulated roots, severe bimaxillary protrusion (critical anchorage), cleft lip and palate, craniofacial dysmorphologies.</p></details>
+    </div>
+  </div>
+
+  <!-- IOTN -->
+  <div class="sect">
+    <div class="shead"><span class="num">✦</span><h3>IOTN — Dental Health Component</h3><span class="pts" id="p_iotn">—</span></div>
+    <div class="sbody">
+      <p style="margin:0 0 10px; font-size:12.5px; color:var(--muted); max-width:70ch">
+        Tick every feature present — the grade is set by the <b>single worst</b> feature
+        (MOCDO order: <b>M</b>issing, <b>O</b>verjet, <b>C</b>rossbite, <b>D</b>isplacement, <b>O</b>verbite).
+      </p>
+      <div class="iotn-grade-row" id="iotnBands"></div>
+      <div class="row" style="margin-top:12px">
+        <div class="field"><label for="iotn_ac">Aesthetic Component (1–10)</label><input type="number" id="iotn_ac" min="1" max="10" step="1" placeholder="—"></div>
+        <div class="scale" style="align-self:center">AC <b>1–4</b> no/slight need · <b>5–7</b> borderline · <b>8–10</b> definite need</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- summary -->
+  <div class="summary">
+    <h3>Case summary — paste into your presentation</h3>
+    <pre id="sumText"></pre>
+    <button class="btn small" id="btnCopySum">Copy summary</button>
+    <button class="btn small danger" id="btnDelete" style="float:right">Delete case</button>
+  </div>
+
+  <p class="privacy">Privacy: this page has no server and sends nothing anywhere. Cases are saved only in this browser (localStorage) — use patient <b>initials only</b>, never names or file numbers, and export a JSON backup from the sidebar if you switch devices. Scoring follows the SBO-DO Discrepancy Index (ABO DI) worksheet; measurements are always verified by examiners, so keep your worksheet values consistent with your models.</p>
+</main>
+</div>
+
+<div class="save-strip">
+  <button class="btn primary" id="btnSave">Save case</button>
+  <button class="btn" id="btnNew2">New case</button>
+  <span class="status" id="saveStatus"></span>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ---------------- IOTN DHC feature bank ---------------- */
+const IOTN = [
+  {g:5, desc:"Very great need", items:[
+    ["5i","Impeded eruption (impacted teeth) due to crowding, displacement, supernumeraries or retained deciduous teeth"],
+    ["5h","Extensive hypodontia (more than 1 missing tooth per quadrant) requiring pre-restorative orthodontics"],
+    ["5a","Increased overjet > 9 mm"],
+    ["5m","Reverse overjet > 3.5 mm with masticatory or speech difficulty"],
+    ["5p","Cleft lip and/or palate, or other craniofacial anomaly"],
+    ["5s","Submerged deciduous teeth"]]},
+  {g:4, desc:"Great need", items:[
+    ["4a","Increased overjet > 6 mm and ≤ 9 mm"],
+    ["4b","Reverse overjet > 3.5 mm, no masticatory or speech difficulty"],
+    ["4m","Reverse overjet > 1 mm and ≤ 3.5 mm with masticatory or speech difficulty"],
+    ["4c","Anterior or posterior crossbite with > 2 mm displacement between RCP and ICP"],
+    ["4l","Posterior lingual crossbite (scissor bite) with no functional occlusal contact in one or more segments"],
+    ["4d","Severe contact point displacement > 4 mm"],
+    ["4e","Extreme lateral or anterior open bite > 4 mm"],
+    ["4f","Increased and complete overbite with gingival or palatal trauma"],
+    ["4h","Less extensive hypodontia (≤ 1 missing tooth per quadrant) requiring orthodontics or prosthetic space management"],
+    ["4t","Partially erupted teeth, tipped and impacted against adjacent teeth"],
+    ["4x","Supernumerary teeth present"]]},
+  {g:3, desc:"Borderline need", items:[
+    ["3a","Increased overjet > 3.5 mm and ≤ 6 mm with incompetent lips"],
+    ["3b","Reverse overjet > 1 mm and ≤ 3.5 mm"],
+    ["3c","Anterior or posterior crossbite with 1–2 mm displacement"],
+    ["3d","Contact point displacement > 2 mm and ≤ 4 mm"],
+    ["3e","Lateral or anterior open bite > 2 mm and ≤ 4 mm"],
+    ["3f","Deep complete overbite onto gingival or palatal tissue, no trauma"]]},
+  {g:2, desc:"Little need", items:[
+    ["2a","Increased overjet > 3.5 mm and ≤ 6 mm with competent lips"],
+    ["2b","Reverse overjet > 0 mm and ≤ 1 mm"],
+    ["2c","Anterior or posterior crossbite with ≤ 1 mm displacement"],
+    ["2d","Contact point displacement > 1 mm and ≤ 2 mm"],
+    ["2e","Anterior or posterior open bite > 1 mm and ≤ 2 mm"],
+    ["2f","Increased overbite ≥ 3.5 mm, no gingival contact"],
+    ["2g","Pre- or post-normal occlusion, no other anomalies"]]},
+];
+
+/* ---------------- state ---------------- */
+const blank = () => ({
+  num:"", init:"", cat:"",
+  oj_mm:"", neg:[], ob_mm:"", ob_imp:false,
+  aob_edge:"", aob:[], lob:[], crowd_mm:"",
+  occ_r:"0", occ_rb:"", occ_l:"0", occ_lb:"",
+  ling_xb:0, bucc_xb:0,
+  c_anb:"", c_snmp:"", c_impa:"",
+  o_sup:0,o_ank:0,o_anom:0,o_imp:0,o_miss:0,o_missc:0,o_space:0,o_trans:0,o_addl:0,
+  o_mid:false,o_dias:false,o_asym:false,o_addl_txt:"",
+  iotn_feats:[], iotn_ac:""
+});
+let state = blank();
+let cases = JSON.parse(localStorage.getItem("dicalc.cases.v1") || "[]");
+let currentId = null;
+let dirty = false;
+
+const $ = id => document.getElementById(id);
+const num = v => { const n = parseFloat(v); return isNaN(n) ? null : n; };
+const ceil = v => Math.ceil(v - 1e-9);
+
+/* ---------------- scoring ---------------- */
+function scoreOJ(){
+  let p = 0;
+  const v = num(state.oj_mm);
+  if(v !== null){
+    if(v < 1) p += 1;
+    else if(v <= 3) p += 0;
+    else if(v <= 5) p += 2;
+    else if(v <= 7) p += 3;
+    else if(v <= 9) p += 4;
+    else p += 5;
+  }
+  state.neg.forEach(mm => p += ceil(mm));
+  return p;
+}
+function scoreOB(){
+  const v = num(state.ob_mm);
+  let mmPts = 0;
+  if(v !== null){
+    if(v <= 3) mmPts = 0;
+    else if(v <= 5) mmPts = 2;
+    else if(v <= 7) mmPts = 3;
+    else mmPts = 3;
+  }
+  return state.ob_imp ? 5 : mmPts;
+}
+function scoreAOB(){
+  let p = (parseInt(state.aob_edge)||0) * 1;
+  state.aob.forEach(mm => p += ceil(mm));
+  return p;
+}
+function scoreLOB(){ let p=0; state.lob.forEach(mm => p += 2*ceil(mm)); return p; }
+function scoreCrowd(){
+  const v = num(state.crowd_mm);
+  if(v === null) return 0;
+  if(v <= 1) return 0; if(v <= 3) return 1; if(v <= 5) return 2; if(v <= 7) return 4; return 7;
+}
+function scoreOcc(){
+  return (parseInt(state.occ_r)||0) + (parseInt(state.occ_l)||0)
+       + (parseInt(state.occ_rb)||0) + (parseInt(state.occ_lb)||0);
+}
+function scoreCeph(){
+  let p = 0;
+  const anb = num(state.c_anb);
+  if(anb !== null){
+    if(anb >= 6) p += 4 + Math.floor(anb - 6);
+    else if(anb <= -2) p += 4 + Math.floor(-2 - anb);
+  }
+  const mp = num(state.c_snmp);
+  if(mp !== null){
+    if(mp >= 38) p += 2 + Math.floor(mp - 38) * 2;
+    else if(mp <= 26) p += 1 + Math.floor(26 - mp);
+  }
+  const impa = num(state.c_impa);
+  if(impa !== null && impa >= 99) p += 1 + Math.floor(impa - 99);
+  return p;
+}
+function scoreOther(){
+  return state.o_sup*1 + state.o_ank*2 + state.o_anom*2 + state.o_imp*2
+       + state.o_miss*1 + state.o_missc*2 + state.o_space*2 + state.o_trans*2 + state.o_addl*2
+       + (state.o_mid?2:0) + (state.o_dias?2:0) + (state.o_asym?3:0);
+}
+function allScores(){
+  return {
+    oj:scoreOJ(), ob:scoreOB(), aob:scoreAOB(), lob:scoreLOB(),
+    crowd:scoreCrowd(), occ:scoreOcc(),
+    ling:state.ling_xb*1, bucc:state.bucc_xb*2,
+    ceph:scoreCeph(), other:scoreOther()
+  };
+}
+function iotnGrade(){
+  if(!state.iotn_feats.length) return null;
+  for(const band of IOTN){ // ordered 5→2, highest grade wins
+    const hit = band.items.filter(([c]) => state.iotn_feats.includes(c)).map(([c])=>c);
+    if(hit.length) return {g:band.g, codes:hit};
+  }
+  return null;
+}
+
+/* ---------------- render ---------------- */
+const SECT_LABELS = {oj:"Overjet", ob:"Overbite", aob:"Ant. open bite", lob:"Lat. open bite",
+  crowd:"Crowding", occ:"Occlusal relation", ling:"Lingual X-bite", bucc:"Buccal X-bite",
+  ceph:"Cephalometrics", other:"Other"};
+
+function render(){
+  const s = allScores();
+  const total = Object.values(s).reduce((a,b)=>a+b,0);
+  const setP = (id,v)=>{ const el=$(id); el.textContent=v; el.classList.toggle("on", v>0); };
+  setP("p_oj",s.oj); setP("p_ob",s.ob); setP("p_aob",s.aob); setP("p_lob",s.lob);
+  setP("p_crowd",s.crowd); setP("p_occ",s.occ); setP("p_ling",s.ling); setP("p_bucc",s.bucc);
+  setP("p_ceph",s.ceph); setP("p_other",s.other);
+
+  const chip = $("chipDi");
+  chip.innerHTML = "DI <b>"+total+"</b>";
+  chip.className = "chip " + (total>=20?"di-20": total>=10?"di-10": total>=7?"di-7":"di-low");
+
+  const ig = iotnGrade();
+  $("chipIotn").textContent = ig ? "IOTN " + ig.g + " (" + ig.codes.join(", ") + ")" : "IOTN —";
+  $("p_iotn").textContent = ig ? "Grade " + ig.g : "—";
+  $("p_iotn").classList.toggle("on", !!ig);
+
+  // band highlight + chips
+  document.querySelectorAll(".gband").forEach(el=>{
+    const g = parseInt(el.dataset.g);
+    el.classList.toggle("hit", !!ig && ig.g === g);
+  });
+  renderChips("neg"); renderChips("aob"); renderChips("lob");
+
+  // summary
+  const parts = Object.entries(s).filter(([,v])=>v>0).map(([k,v])=>SECT_LABELS[k]+" "+v);
+  const acv = num(state.iotn_ac);
+  $("sumText").textContent =
+    "CASE " + (state.num||"—") + (state.init? " — "+state.init:"") + (state.cat? " — "+state.cat:"") + "\n" +
+    "IOTN: " + (ig? "DHC "+ig.g+" ("+ig.codes.join(", ")+")" : "—") + (acv? " · AC "+acv : "") + "\n" +
+    "DISCREPANCY INDEX: " + total + "\n" +
+    (parts.length? parts.join(" · ") : "no points scored");
+  return total;
+}
+
+function renderChips(key){
+  const arr = state[key === "neg" ? "neg" : key];
+  const box = $("chips_"+key);
+  box.innerHTML = "";
+  arr.forEach((mm,i)=>{
+    const c = document.createElement("span");
+    c.className = "tchip";
+    c.innerHTML = mm + " mm <button type='button' aria-label='remove'>×</button>";
+    c.querySelector("button").onclick = ()=>{ arr.splice(i,1); markDirty(); render(); };
+    box.appendChild(c);
+  });
+}
+
+/* ---------------- IOTN bands UI ---------------- */
+function buildIotn(){
+  const wrap = $("iotnBands");
+  IOTN.forEach(band=>{
+    const div = document.createElement("div");
+    div.className = "gband"; div.dataset.g = band.g;
+    div.innerHTML = "<div class='ghead'><span class='gtag'>Grade "+band.g+"</span><span class='gdesc'>"+band.desc+"</span><span style='color:var(--faint)'>▾</span></div><div class='gitems'></div>";
+    const items = div.querySelector(".gitems");
+    band.items.forEach(([code,txt])=>{
+      const lab = document.createElement("label");
+      lab.innerHTML = "<input type='checkbox' data-code='"+code+"'><span class='code'>"+code+"</span><span>"+txt+"</span>";
+      const cb = lab.querySelector("input");
+      cb.onchange = ()=>{
+        if(cb.checked) state.iotn_feats.push(code);
+        else state.iotn_feats = state.iotn_feats.filter(c=>c!==code);
+        markDirty(); render();
+      };
+      items.appendChild(lab);
+    });
+    div.querySelector(".ghead").onclick = ()=> div.classList.toggle("open");
+    wrap.appendChild(div);
+  });
+}
+
+/* ---------------- bind inputs ---------------- */
+const FIELDS = ["m_num","m_init","m_cat","oj_mm","ob_mm","aob_edge","crowd_mm",
+  "occ_r","occ_rb","occ_l","occ_lb","c_anb","c_snmp","c_impa","o_addl_txt","iotn_ac"];
+const F2S = {m_num:"num", m_init:"init", m_cat:"cat"};
+FIELDS.forEach(id=>{
+  $(id).addEventListener("input", ()=>{
+    state[F2S[id]||id] = $(id).value;
+    markDirty(); render();
+  });
+});
+["ob_imp","o_mid","o_dias","o_asym"].forEach(id=>{
+  $(id).addEventListener("change", ()=>{ state[id] = $(id).checked; markDirty(); render(); });
+});
+document.querySelectorAll(".stepper").forEach(st=>{
+  const key = st.dataset.step, max = st.dataset.max ? parseInt(st.dataset.max) : 32;
+  st.querySelectorAll("button").forEach(b=>{
+    b.onclick = ()=>{
+      state[key] = Math.min(max, Math.max(0, (state[key]||0) + parseInt(b.dataset.d)));
+      $("v_"+key).textContent = state[key];
+      $("v_"+key).classList.toggle("on", state[key]>0);
+      markDirty(); render();
+    };
+  });
+});
+document.querySelectorAll("[data-add]").forEach(btn=>{
+  const key = btn.dataset.add, inp = $(key+"_in");
+  const add = ()=>{
+    const v = num(inp.value);
+    if(v === null || v <= 0) return;
+    if(key === "lob" && v < 0.5) return;
+    state[key].push(v); inp.value = ""; inp.focus();
+    markDirty(); render();
+  };
+  btn.onclick = add;
+  inp.addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); add(); } });
+});
+
+/* ---------------- persistence ---------------- */
+function markDirty(){ dirty = true; $("saveStatus").textContent = "unsaved changes"; }
+function persist(){ localStorage.setItem("dicalc.cases.v1", JSON.stringify(cases)); }
+
+function applyState(){
+  $("m_num").value = state.num; $("m_init").value = state.init; $("m_cat").value = state.cat;
+  ["oj_mm","ob_mm","aob_edge","crowd_mm","occ_rb","occ_lb","c_anb","c_snmp","c_impa","o_addl_txt","iotn_ac"]
+    .forEach(id=> $(id).value = state[id]);
+  $("occ_r").value = state.occ_r; $("occ_l").value = state.occ_l;
+  ["ob_imp","o_mid","o_dias","o_asym"].forEach(id=> $(id).checked = state[id]);
+  ["ling_xb","bucc_xb","o_sup","o_ank","o_anom","o_imp","o_miss","o_missc","o_space","o_trans","o_addl"]
+    .forEach(k=>{ $("v_"+k).textContent = state[k]||0; $("v_"+k).classList.toggle("on",(state[k]||0)>0); });
+  document.querySelectorAll(".gitems input").forEach(cb=>{
+    cb.checked = state.iotn_feats.includes(cb.dataset.code);
+  });
+  render();
+  dirty = false; $("saveStatus").textContent = "";
+}
+
+function saveCase(){
+  if(!state.num){ toast("Give the case a number first"); $("m_num").focus(); return; }
+  const total = render();
+  const ig = iotnGrade();
+  const rec = {
+    id: currentId || (Date.now().toString(36)),
+    updated: new Date().toISOString(),
+    di: total, iotn: ig ? ig.g + " (" + ig.codes.join(",") + ")" : "",
+    data: JSON.parse(JSON.stringify(state))
+  };
+  const i = cases.findIndex(c=>c.id===rec.id);
+  if(i>=0) cases[i]=rec; else cases.push(rec);
+  currentId = rec.id;
+  persist(); renderList();
+  dirty=false; $("saveStatus").textContent = "saved ✓";
+  toast("Case "+state.num+" saved");
+}
+function loadCase(id){
+  if(dirty && !confirm("Discard unsaved changes on the current case?")) return;
+  const rec = cases.find(c=>c.id===id); if(!rec) return;
+  currentId = id; state = Object.assign(blank(), JSON.parse(JSON.stringify(rec.data)));
+  applyState(); renderList();
+}
+function newCase(){
+  if(dirty && !confirm("Discard unsaved changes on the current case?")) return;
+  currentId = null; state = blank();
+  const nums = cases.map(c=>parseInt(c.data.num)||0);
+  state.num = String((nums.length? Math.max(...nums):0) + 1);
+  applyState(); renderList();
+  $("m_init").focus();
+}
+function deleteCase(){
+  if(!currentId){ state = blank(); applyState(); return; }
+  const rec = cases.find(c=>c.id===currentId);
+  if(!confirm("Delete case "+(rec?rec.data.num:"")+" permanently?")) return;
+  cases = cases.filter(c=>c.id!==currentId);
+  persist(); currentId = null; state = blank(); applyState(); renderList();
+}
+
+function renderList(){
+  const list = $("caseList"); list.innerHTML = "";
+  $("emptyNote").style.display = cases.length ? "none" : "block";
+  cases.slice().sort((a,b)=>(parseInt(a.data.num)||0)-(parseInt(b.data.num)||0)).forEach(rec=>{
+    const d = document.createElement("div");
+    d.className = "case-item" + (rec.id===currentId?" active":"");
+    d.innerHTML = "<span class='cnum'>"+(rec.data.num||"?")+"</span>"+
+      "<span class='cinfo'><span class='l1'>"+(rec.data.init||"—")+(rec.data.cat? " · "+rec.data.cat:"")+"</span>"+
+      "<span class='l2'>DI "+rec.di+(rec.iotn? " · IOTN "+rec.iotn:"")+"</span></span>";
+    d.onclick = ()=>loadCase(rec.id);
+    list.appendChild(d);
+  });
+}
+
+/* ---------------- export / import / copy ---------------- */
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 1800);
+}
+$("btnCopySum").onclick = ()=>{ navigator.clipboard.writeText($("sumText").textContent).then(()=>toast("Summary copied")); };
+$("btnCopyTable").onclick = ()=>{
+  const rows = ["Case #\tInitials\tCategory\tIOTN\tDI"];
+  cases.slice().sort((a,b)=>(parseInt(a.data.num)||0)-(parseInt(b.data.num)||0))
+    .forEach(r=> rows.push([r.data.num, r.data.init, r.data.cat, r.iotn, r.di].join("\t")));
+  navigator.clipboard.writeText(rows.join("\n")).then(()=>toast(cases.length+" cases copied as table"));
+};
+$("btnExport").onclick = ()=>{
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cases,null,1)], {type:"application/json"}));
+  a.download = "di-cases-backup.json"; a.click();
+};
+$("btnImport").onclick = ()=> $("fileImport").click();
+$("fileImport").onchange = e=>{
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(txt=>{
+    try{
+      const arr = JSON.parse(txt);
+      if(!Array.isArray(arr)) throw 0;
+      arr.forEach(rec=>{
+        const i = cases.findIndex(c=>c.id===rec.id);
+        if(i>=0) cases[i]=rec; else cases.push(rec);
+      });
+      persist(); renderList(); toast("Imported "+arr.length+" cases");
+    }catch{ toast("Not a valid backup file"); }
+  });
+  e.target.value = "";
+};
+$("btnSave").onclick = saveCase;
+$("btnNew").onclick = newCase;
+$("btnNew2").onclick = newCase;
+$("btnDelete").onclick = deleteCase;
+window.addEventListener("beforeunload", e=>{ if(dirty){ e.preventDefault(); e.returnValue=""; } });
+
+/* ---------------- init ---------------- */
+buildIotn();
+if(cases.length){ loadCase(cases[cases.length-1].id); } else { state.num="1"; applyState(); }
+renderList();
+</script>
+</body>
+</html>
