@@ -422,6 +422,9 @@
         <div class="field"><label for="iotn_ac">Aesthetic Component (1–10)</label><input type="number" id="iotn_ac" min="1" max="10" step="1" placeholder="—"></div>
         <div class="scale" style="align-self:center">AC <b>1–4</b> no/slight need · <b>5–7</b> borderline · <b>8–10</b> definite need</div>
       </div>
+      <details class="how"><summary>How to score the Aesthetic Component</summary><p>
+        The AC (SCAN scale) is a ruler of 10 colour photographs of anterior teeth in occlusion, 1 = most attractive to 10 = least attractive, derived from 12-year-olds and rated by a panel of six lay judges. Hold the patient's <b>frontal intraoral photo</b> next to the scale and pick the photo of <b>equivalent overall attractiveness</b>. You are matching how attractive it looks, <b>not</b> matching the same malocclusion: an open-bite patient does not automatically take the open-bite photo's number. The scale only judges anterior aesthetics from the front, so it ignores buccal segments entirely. Optional for this portfolio: the SBO Appendix 5 reproduces only the DHC table, so the DHC grade is what Template 1 expects.
+      </p></details>
     </div>
   </div>
 
@@ -447,41 +450,44 @@
 <script>
 "use strict";
 /* ---------------- IOTN DHC feature bank ---------------- */
+/* Wording follows the SBO-DO Clinical Case Portfolio, Appendix 5 (DHC table), verbatim. */
 const IOTN = [
-  {g:5, desc:"Very great need", items:[
-    ["5i","Impeded eruption (impacted teeth) due to crowding, displacement, supernumeraries or retained deciduous teeth"],
-    ["5h","Extensive hypodontia (more than 1 missing tooth per quadrant) requiring pre-restorative orthodontics"],
+  {g:5, desc:"Very great", items:[
+    ["5i","Impeded eruption of teeth (with the exception of third molars) owing to crowding, displacement, the presence of supernumerary teeth, retained primary teeth and any pathological cause"],
+    ["5h","Extensive hypodontia with restorative implications (more than one tooth missing in any quadrant) requiring prerestorative orthodontics"],
     ["5a","Increased overjet > 9 mm"],
-    ["5m","Reverse overjet > 3.5 mm with masticatory or speech difficulty"],
-    ["5p","Cleft lip and/or palate, or other craniofacial anomaly"],
-    ["5s","Submerged deciduous teeth"]]},
-  {g:4, desc:"Great need", items:[
-    ["4a","Increased overjet > 6 mm and ≤ 9 mm"],
-    ["4b","Reverse overjet > 3.5 mm, no masticatory or speech difficulty"],
-    ["4m","Reverse overjet > 1 mm and ≤ 3.5 mm with masticatory or speech difficulty"],
-    ["4c","Anterior or posterior crossbite with > 2 mm displacement between RCP and ICP"],
-    ["4l","Posterior lingual crossbite (scissor bite) with no functional occlusal contact in one or more segments"],
-    ["4d","Severe contact point displacement > 4 mm"],
-    ["4e","Extreme lateral or anterior open bite > 4 mm"],
+    ["5m","Reverse overjet > 3.5 mm with reported masticatory and speech difficulties"],
+    ["5p","Defects of cleft lip and palate"],
+    ["5s","Submerged primary teeth"]]},
+  {g:4, desc:"Great", items:[
+    ["4h","Less extensive hypodontia, requiring prerestorative orthodontics or orthodontic space closure to obviate the need for a prosthesis"],
+    ["4a","Increased overjet > 6 mm but ≤ 9 mm"],
+    ["4b","Reverse overjet > 3.5 mm with no masticatory or speech difficulties"],
+    ["4m","Reverse overjet > 1 mm but < 3.5 mm, with recorded masticatory and speech difficulties"],
+    ["4c","Anterior or posterior crossbites with > 2 mm discrepancy between retruded contact position and intercuspal position"],
+    ["4l","Posterior lingual crossbite with no functional occlusal contact in one or both buccal segments"],
+    ["4d","Severe displacements of teeth > 4 mm"],
+    ["4e","Extreme lateral or anterior open bites > 4 mm"],
     ["4f","Increased and complete overbite with gingival or palatal trauma"],
-    ["4h","Less extensive hypodontia (≤ 1 missing tooth per quadrant) requiring orthodontics or prosthetic space management"],
     ["4t","Partially erupted teeth, tipped and impacted against adjacent teeth"],
-    ["4x","Supernumerary teeth present"]]},
-  {g:3, desc:"Borderline need", items:[
-    ["3a","Increased overjet > 3.5 mm and ≤ 6 mm with incompetent lips"],
-    ["3b","Reverse overjet > 1 mm and ≤ 3.5 mm"],
-    ["3c","Anterior or posterior crossbite with 1–2 mm displacement"],
-    ["3d","Contact point displacement > 2 mm and ≤ 4 mm"],
-    ["3e","Lateral or anterior open bite > 2 mm and ≤ 4 mm"],
-    ["3f","Deep complete overbite onto gingival or palatal tissue, no trauma"]]},
-  {g:2, desc:"Little need", items:[
-    ["2a","Increased overjet > 3.5 mm and ≤ 6 mm with competent lips"],
-    ["2b","Reverse overjet > 0 mm and ≤ 1 mm"],
-    ["2c","Anterior or posterior crossbite with ≤ 1 mm displacement"],
-    ["2d","Contact point displacement > 1 mm and ≤ 2 mm"],
-    ["2e","Anterior or posterior open bite > 1 mm and ≤ 2 mm"],
-    ["2f","Increased overbite ≥ 3.5 mm, no gingival contact"],
-    ["2g","Pre- or post-normal occlusion, no other anomalies"]]},
+    ["4x","Supplemental teeth"]]},
+  {g:3, desc:"Moderate", items:[
+    ["3a","Increased overjet > 3.5 mm but ≤ 6 mm with incompetent lips"],
+    ["3b","Reverse overjet > 1 mm but ≤ 3.5 mm"],
+    ["3c","Anterior or posterior crossbites with > 1 mm but ≤ 2 mm discrepancy between retruded contact position and intercuspal position"],
+    ["3d","Displacement of teeth > 2 mm but ≤ 4 mm"],
+    ["3e","Lateral or anterior open bite > 2 mm but ≤ 4 mm"],
+    ["3f","Increased and complete overbite without gingival or palatal trauma"]]},
+  {g:2, desc:"Little", items:[
+    ["2a","Increased overjet > 3.5 mm but ≤ 6 mm with competent lips"],
+    ["2b","Reverse overjet > 0 mm but ≤ 1 mm"],
+    ["2c","Anterior or posterior crossbite with ≤ 1 mm discrepancy between retruded contact position and intercuspal position"],
+    ["2d","Displacement of teeth > 1 mm but ≤ 2 mm"],
+    ["2e","Anterior or posterior open bite > 1 mm but ≤ 2 mm"],
+    ["2f","Increased overbite ≥ 3.5 mm without gingival contact"],
+    ["2g","Prenormal or postnormal occlusions with no other anomalies; includes up to half a unit discrepancy"]]},
+  {g:1, desc:"None", items:[
+    ["1a","Extremely minor malocclusions including displacements < 1 mm"]]},
 ];
 
 /* ---------------- state ---------------- */
