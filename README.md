@@ -1,5 +1,7 @@
 # SBO-DO Discrepancy Index & IOTN Calculator
 
+**Live:** https://wan292.github.io/di-calculator/
+
 A single-file, offline-capable calculator for scoring orthodontic case complexity:
 
 - **Discrepancy Index (DI)** — all 10 target disorders of the SBO-DO / ABO DI worksheet
@@ -19,4 +21,11 @@ never names, file numbers, or dates of birth.
 
 ## Use
 
-Open `index.html` (or the GitHub Pages link) in any modern browser.
+Open https://wan292.github.io/di-calculator/ in any modern browser, or download
+`index.html` and open it locally — it works with no network connection.
+
+## Publishing
+
+`.github/workflows/pages.yml` deploys the repo root to GitHub Pages on every push
+to `main` (and on demand via **Actions → Deploy to GitHub Pages → Run workflow**).
+Any extra `.html` pages added to the repo are published alongside `index.html`.
